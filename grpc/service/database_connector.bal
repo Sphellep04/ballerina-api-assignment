@@ -1,10 +1,16 @@
 import ballerinax/mysql;
 import ballerinax/mysql.driver as _;
 
+configurable string dbHost = "localhost";
+configurable int dbPort = 3306;
+configurable string dbUser = "admin";
+configurable string dbPassword = "password";
+configurable string dbName = "OnlineShoppingService";
+
 final mysql:Client db = check new (
-    host = "database.cdemes626wkl.eu-north-1.rds.amazonaws.com",
-    user = "admin",
-    password = "hofcuv-teWtu6-ferzeb",
-    port = 3306,
-    database = "OnlineShoppingService"
+    host = dbHost,
+    user = dbUser,
+    password = dbPassword,
+    port = dbPort,
+    database = dbName
 );

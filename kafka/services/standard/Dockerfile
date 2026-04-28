@@ -1,7 +1,10 @@
-FROM ballerina/ballerina:latest
+FROM ballerina/ballerina:2201.10.1
 
 WORKDIR /app
 
-COPY standard_service.bal .
+COPY Ballerina.toml Dependencies.toml ./
+COPY *.bal ./
 
-CMD ["bal", "run", "standard_service.bal"]
+RUN bal build
+
+CMD ["java", "-jar", "target/bin/standard.jar"]

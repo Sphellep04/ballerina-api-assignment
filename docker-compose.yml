@@ -1,0 +1,160 @@
+services:
+
+  # ── Infrastructure ────────────────────────────────────────────────────────────
+
+  mysql:
+    image: mysql:8.0
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_USER: admin
+      MYSQL_PASSWORD: password
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpassword"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  mongodb:
+    image: mongo:7
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.0
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    healthcheck:
+      test: echo stat | nc localhost 2181
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    healthcheck:
+      test: kafka-topics --bootstrap-server localhost:9092 --list
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+
+  # ── REST API (Programme Management) ──────────────────────────────────────────
+
+  rest-api:
+    build:
+      context: ./rest_api/server
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      - BAL_CONFIG_VAR_dbHost=mysql
+      - BAL_CONFIG_VAR_dbPort=3306
+      - BAL_CONFIG_VAR_dbUser=admin
+      - BAL_CONFIG_VAR_dbPassword=password
+      - BAL_CONFIG_VAR_dbName=programdb
+    restart: on-failure
+
+  # ── gRPC Service (Online Shopping) ───────────────────────────────────────────
+
+  grpc-service:
+    build:
+      context: ./grpc/service
+      dockerfile: Dockerfile
+    ports:
+      - "9090:9090"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      - BAL_CONFIG_VAR_dbHost=mysql
+      - BAL_CONFIG_VAR_dbPort=3306
+      - BAL_CONFIG_VAR_dbUser=admin
+      - BAL_CONFIG_VAR_dbPassword=password
+      - BAL_CONFIG_VAR_dbName=OnlineShoppingService
+    restart: on-failure
+
+  # ── Kafka Services (Logistics) ────────────────────────────────────────────────
+
+  logistics-service:
+    build:
+      context: ./kafka/services/logistics
+      dockerfile: Dockerfile
+    depends_on:
+      kafka:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+    environment:
+      - BAL_CONFIG_VAR_kafkaUrl=kafka:29092
+      - BAL_CONFIG_VAR_mongoHost=mongodb
+      - BAL_CONFIG_VAR_mongoPort=27017
+    restart: on-failure
+
+  standard-service:
+    build:
+      context: ./kafka/services/standard
+      dockerfile: Dockerfile
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      - BAL_CONFIG_VAR_kafkaUrl=kafka:29092
+    restart: on-failure
+
+  express-service:
+    build:
+      context: ./kafka/services/express
+      dockerfile: Dockerfile
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      - BAL_CONFIG_VAR_kafkaUrl=kafka:29092
+    restart: on-failure
+
+  international-service:
+    build:
+      context: ./kafka/services/international
+      dockerfile: Dockerfile
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      - BAL_CONFIG_VAR_kafkaUrl=kafka:29092
+    restart: on-failure
+
+volumes:
+  mysql_data:
+  mongo_data:

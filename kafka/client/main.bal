@@ -2,6 +2,8 @@ import ballerina/io;
 import ballerinax/kafka;
 import ballerina/uuid;
 
+configurable string kafkaUrl = "localhost:9092";
+
 
 
 public function main() returns error? {
@@ -102,7 +104,7 @@ function sendToKafka(json payload, string topic = "delivery-requests") returns e
         retryCount: 3
     };
 
-    kafka:Producer kafkaProducer = check new (kafka:DEFAULT_URL, producerConfigs);
+    kafka:Producer kafkaProducer = check new (kafkaUrl, producerConfigs);
 
     byte[] serializedMsg = payload.toJsonString().toBytes();
 

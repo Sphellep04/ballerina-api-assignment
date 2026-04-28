@@ -2,6 +2,7 @@ import ballerinax/kafka;
 import ballerina/lang.value;
 import ballerina/log;
 
+configurable string kafkaUrl = "localhost:9092";
 configurable string groupId = "international-delivery-group";
 configurable string consumeTopic = "international-delivery";
 configurable string produceTopic = "delivery-confirmations";
@@ -13,7 +14,7 @@ public function main() returns error? {
         offsetReset: "earliest"
     };
     
-    kafka:Consumer kafkaConsumer = check new (kafka:DEFAULT_URL, consumerConfigs);
+    kafka:Consumer kafkaConsumer = check new (kafkaUrl, consumerConfigs);
     log:printInfo("International delivery service started. Waiting for requests...");
 
     while (true) {
@@ -40,7 +41,7 @@ function sendConfirmation(json request) returns error? {
         retryCount: 3
     };
     
-    kafka:Producer kafkaProducer = check new (kafka:DEFAULT_URL, producerConfigs);
+    kafka:Producer kafkaProducer = check new (kafkaUrl, producerConfigs);
     
     json confirmation = {
         "requestId": check request.requestId,

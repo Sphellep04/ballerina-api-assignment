@@ -1,77 +1,197 @@
-# Distributed Systems and Applications - Assignment 1
+# Ballerina Distributed Systems Project
+
+A standalone multi-service project demonstrating three distributed communication patterns built with the **Ballerina** language.
 
 ## Group Members
+
 - Simeon Tuyoleni (222129298)
 - Lorraine Mwoyounotsva (222119578)
 - Simeon T. Shileka (218053444)
 - Raimiaeo C. Dausab (214063151)
 - Erastus Shindinge (222044438)
 - Shapopi Phellep (220088934)
-## Assignment Overview
 
-### Question 1: Restful API for Programme Development Unit
+---
 
-The goal of this task is to develop a **Restful API** for managing programme development and review workflows within the Programme Development Unit at the Namibia University of Science and Technology (NUST). 
+## Services
 
-#### Key Features:
-1. **Add a new programme**.
-2. **Retrieve a list of all programmes** within the Programme Development Unit.
-3. **Update programme information** using the programme code.
-4. **Retrieve details** of a specific programme by programme code.
-5. **Delete a programme** using its programme code.
-6. **Retrieve all programmes due for review**.
-7. **Retrieve programmes by faculty**.
+### 1. REST API — Programme Management (`rest_api/`)
 
-Each programme includes attributes like the programme code, NQF level, faculty, department name, and associated courses. The API is built using the **Ballerina Language**, and **MySQL** is used as the database to store programme information.
+HTTP service on **port 3000** backed by MySQL (`programdb`).
 
-#### Database:
-- We used **MySQL** for persistent data storage.
-- Programmes and their associated courses are stored in relational tables.
-- All CRUD operations interact with the MySQL database to retrieve and modify data.
+| Method | Endpoint | Description |
+| ------ | -------- | ----------- |
+| GET | `/api/review_due` | Programmes due for review |
+| GET | `/api/faculty_programme/{faculty}` | Programmes by faculty |
+| GET | `/api/get_programmes_in_unit/{unit}` | Programmes by faculty or department |
+| POST | `/api/add_programme` | Add a new programme |
+| PUT | `/api/update_programme/{programme_code}` | Update programme fields |
+| DELETE | `/api/delete_programme/{programme_code}` | Delete a programme |
 
-#### Deliverables:
-- RESTful API that performs CRUD operations and manages programme review schedules.
-- **Client Implementation** in Ballerina to interact with the API.
+### 2. gRPC Service — Online Shopping (`grpc/`)
 
-### Question 2: Remote Invocation using gRPC for an Online Shopping System
+gRPC service on **port 9090** backed by MySQL (`OnlineShoppingService`).
 
-In this task, we designed and implemented an **Online Shopping System** using gRPC with two types of users: **Customers** and **Admins**. 
+| RPC | Description |
+| --- | ----------- |
+| `addProduct` | Add product to inventory |
+| `updateProduct` | Update product details |
+| `removeProduct` | Remove product by SKU |
+| `listAvailableProducts` | List all products |
+| `searchProduct` | Find product by SKU |
+| `addToCart` | Add item to a user's cart |
+| `placeOrder` | Place order from cart |
+| `createUsers` | Bulk create users (client streaming) |
 
-#### Admin Features:
-- **add_product**: Add a new product with details like name, description, price, stock, and status.
-- **update_product**: Update product information.
-- **remove_product**: Remove a product from the inventory.
-- **list_orders**: List all placed orders.
+### 3. Kafka Logistics (`kafka/`)
 
-#### Customer Features:
-- **list_available_products**: View all available products.
-- **search_product**: Search for a product by its SKU.
-- **add_to_cart**: Add products to a cart by providing user ID and SKU.
-- **place_order**: Place an order for the products in the cart.
+Event-driven delivery system using Kafka topics and MongoDB for tracking.
 
-#### Deliverables:
-- Protocol Buffers contract for defining gRPC remote methods.
-- **gRPC Server** and **Client** implementation in Ballerina.
+| Service | Consumes | Produces |
+| ------- | -------- | -------- |
+| `logistics` | `delivery-requests`, `tracking-requests`, `delivery-confirmations` | `standard-delivery`, `express-delivery`, `international-delivery` |
+| `standard` | `standard-delivery` | `delivery-confirmations` (2-day ETA) |
+| `express` | `express-delivery` | `delivery-confirmations` (1-day ETA) |
+| `international` | `international-delivery` | `delivery-confirmations` (5-day ETA) |
+
+---
+
+## Running the Project
+
+### Option A — Docker (recommended, runs everything)
+
+**Prerequisites:** [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+
+```bash
+# From the project root
+docker compose up --build
+```
+
+This starts all infrastructure and services automatically:
+
+- MySQL (port 3306) — both databases created with sample data
+- MongoDB (port 27017) — logistics tracking store
+- Kafka + Zookeeper (port 9092)
+- REST API (port 3000)
+- gRPC service (port 9090)
+- Logistics, Standard, Express, International delivery services
+
+To stop everything:
+
+```bash
+docker compose down
+```
+
+To also remove the stored data (volumes):
+
+```bash
+docker compose down -v
+```
+
+---
+
+### Option B — Local (run services individually)
+
+**Prerequisites:** [Ballerina](https://ballerina.io/downloads/) `2201.9.3` or `2201.10.1`, MySQL, MongoDB, Kafka
+
+Start MySQL and create the databases by running the init scripts:
+
+```bash
+mysql -u root -p < mysql/init/01_programdb.sql
+mysql -u root -p < mysql/init/02_shopping.sql
+```
+
+Then run each service from its own directory:
+
+```bash
+# REST API server
+cd rest_api/server && bal run .
+
+# gRPC service
+cd grpc/service && bal run .
+
+# Kafka services (each in its own terminal, requires Kafka on localhost:9092)
+cd kafka/services/logistics    && bal run .
+cd kafka/services/standard     && bal run .
+cd kafka/services/express      && bal run .
+cd kafka/services/international && bal run .
+```
+
+Each service reads its credentials from the `Config.toml` in its directory. Edit those files to match your local setup.
+
+---
+
+## Using the Clients
+
+The interactive CLI clients run locally regardless of whether services are running in Docker or locally.
+
+**REST API client:**
+
+```bash
+cd rest_api/client && bal run .
+```
+
+**gRPC client** (connects to `localhost:9090`):
+
+```bash
+cd grpc/client && bal run .
+```
+
+**Logistics client** (submit delivery requests / track shipments):
+
+```bash
+cd kafka/client && bal run .
+```
+
+---
 
 ## Project Structure
-The project is divided into two main parts:
-1. **RESTful API for Programme Development**:
-   - API endpoints and client implementation.
-   - MySQL is used as the backend database for storing programme and course data.
-   
-2. **gRPC Online Shopping System**:
-   - Protocol Buffer definitions.
-   - gRPC Server and Client logic.
 
-## Setup Instructions
+```text
+ballerina-api/
+├── docker-compose.yml          # Single command to run everything
+├── mysql/
+│   └── init/
+│       ├── 01_programdb.sql    # Programme management schema + seed data
+│       └── 02_shopping.sql     # Shopping service schema + seed data
+├── rest_api/
+│   ├── server/                 # HTTP service (port 3000)
+│   │   ├── service.bal
+│   │   ├── records.bal
+│   │   ├── database_connector.bal
+│   │   ├── Config.toml         # Local dev credentials
+│   │   └── Dockerfile
+│   └── client/                 # Interactive CLI client
+├── grpc/
+│   ├── service/                # gRPC service (port 9090)
+│   │   ├── onlineshoppingservice_service.bal
+│   │   ├── service_interface_pb.bal
+│   │   ├── database_connector.bal
+│   │   ├── Config.toml
+│   │   └── Dockerfile
+│   └── client/
+└── kafka/
+    ├── services/
+    │   ├── logistics/           # Central coordinator + MongoDB store
+    │   ├── standard/            # Standard delivery (2-day)
+    │   ├── express/             # Express delivery (1-day)
+    │   └── international/       # International delivery (5-day)
+    └── client/                  # Logistics CLI client
+```
 
-### Prerequisites:
-- **Ballerina Language** installed on your system.
-- **MySQL** for the database setup.
-- **Git** for version control.
+---
 
-### Steps:
-1. Clone the repository:
-   ```bash
-   https://github.com/tuyoleni/ballerina-api.git
-   cd your-repository
+## Configuration
+
+All credentials are externalised. To change defaults, edit the `Config.toml` in the relevant service directory (local dev) or the `environment` block in `docker-compose.yml` (Docker).
+
+| Variable | Default | Used by |
+| -------- | ------- | ------- |
+| `dbHost` | `localhost` | REST API, gRPC |
+| `dbPort` | `3306` | REST API, gRPC |
+| `dbUser` | `admin` | REST API, gRPC |
+| `dbPassword` | `password` | REST API, gRPC |
+| `dbName` | *(per service)* | REST API, gRPC |
+| `kafkaUrl` | `localhost:9092` | All Kafka services |
+| `mongoHost` | `localhost` | Logistics service |
+| `mongoPort` | `27017` | Logistics service |

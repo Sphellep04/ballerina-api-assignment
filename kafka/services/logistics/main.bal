@@ -3,16 +3,15 @@ import ballerina/lang.value;
 import ballerinax/kafka;
 import ballerinax/mongodb;
 
+configurable string kafkaUrl = "localhost:9092";
+configurable string mongoHost = "localhost";
+configurable int mongoPort = 27017;
+
 mongodb:Client mongoClient = check new ({
     connection: {
         serverAddress: {
-            host: "localhost",
-            port: 27017
-        },
-        auth: <mongodb:ScramSha256AuthCredential>{
-            username: "tuyoleni",
-            password: "mango.tuyoleni",
-            database: "admin"
+            host: mongoHost,
+            port: mongoPort
         }
     }
 });
@@ -25,7 +24,7 @@ public function main() returns error? {
         autoCommit: false
     };
 
-    kafka:Consumer kafkaConsumer = check new (kafka:DEFAULT_URL, consumerConfigs);
+    kafka:Consumer kafkaConsumer = check new (kafkaUrl, consumerConfigs);
 
     io:println("Logistics service started. Waiting for requests...");
 
@@ -166,7 +165,7 @@ function forwardToService(string topic, json request) returns error? {
         retryCount: 3
     };
 
-    kafka:Producer kafkaProducer = check new (kafka:DEFAULT_URL, producerConfigs);
+    kafka:Producer kafkaProducer = check new (kafkaUrl, producerConfigs);
 
     byte[] serializedMsg = request.toJsonString().toBytes();
     check kafkaProducer->send({
