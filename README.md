@@ -5,11 +5,11 @@ A standalone multi-service project demonstrating three distributed communication
 ## Group Members
 
 - Simeon Tuyoleni (222129298)
+- Shapopi Phellep (220088934)
 - Lorraine Mwoyounotsva (222119578)
 - Simeon T. Shileka (218053444)
 - Raimiaeo C. Dausab (214063151)
 - Erastus Shindinge (222044438)
-- Shapopi Phellep (220088934)
 
 ---
 
